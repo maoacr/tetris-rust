@@ -6,10 +6,10 @@ A complete Tetris for macOS, written in Rust and rendered with
 [GPUI](https://gpui.rs), the GPU-accelerated UI framework behind Zed.
 
 **It runs on a MacBook Pro with an Intel processor.** That is the machine it was
-written on and the one it is tuned for: the build targets x86_64, and the
-profile and renderer choices are measured against an Intel Core i9-9880H with
-integrated Intel UHD Graphics 630 driving a 3072x1920 Retina display. It does
-not run natively on Apple Silicon.
+written on and the one it is tuned for: the profile and renderer choices are
+measured against an Intel Core i9-9880H with integrated Intel UHD Graphics 630
+driving a 3072x1920 Retina display. The released bundle is universal, so it also
+runs natively on Apple Silicon.
 
 The rules are the standard ones: seven tetrominoes, Super Rotation System with
 wall kicks, a seven-bag randomizer, lock delay, twenty speed levels, and the
@@ -34,8 +34,7 @@ xattr -dr com.apple.quarantine /Applications/Tetris.app
 
 To run the released build:
 
-- A Mac with an **Intel** processor
-- macOS 11 or newer
+- macOS 11 or newer, on an **Intel** or an Apple Silicon Mac
 
 To build it yourself, additionally:
 - A recent stable Rust toolchain (`rustup update stable`)
@@ -240,17 +239,19 @@ follow from that hardware:
 
 ## Saved data
 
-Records and settings live in `~/Library/Application Support/Tetris`, the
-location macOS reserves for an application's own data. Clearing the records is
-in Settings, behind a confirmation.
+Records and settings live where each platform reserves space for an
+application's own data: `~/Library/Application Support/Tetris` on macOS,
+`%APPDATA%\Tetris` on Windows, and `$XDG_DATA_HOME/tetris` elsewhere. Clearing
+the records is in Settings, behind a confirmation.
 
 The store takes three precautions:
 
 - **A save never corrupts the previous one.** Writes go to a temporary file in
   the same directory, are flushed to disk, and only then renamed over the
   target. A reader sees either the old file or the new one, never a mix.
-- **Saved files stay private.** The directory is created `0700` and the files
-  `0600`, explicitly rather than by umask.
+- **Saved files stay private.** On Unix the directory is created `0700` and the
+  files `0600`, explicitly rather than by umask. Windows has no such mode bits;
+  there the privacy comes from the location, inside the user's own profile.
 - **A damaged file never takes the game down.** Anything unparsable or
   implausibly large is moved aside rather than parsed or deleted, and the game
   continues with defaults. Values read from disk pass through the same
@@ -281,15 +282,18 @@ the responsive layout's sizing.
   it compiles and tests anywhere in about a minute. This is the fast feedback
   loop, and it exists because of the crate split.
 - **Application**, on an Intel macOS runner. Lints, tests and builds the whole
-  workspace in both profiles, on the architecture the game ships for.
+  workspace in both profiles, and checks that the Apple Silicon half of the
+  universal build still compiles.
+- **Application (Windows)**, on a Windows runner. The rules are expected to
+  pass; whether the GPUI half builds is what this job is actually asking.
 
 Warnings are errors in CI. A warning nobody is forced to read is a warning that
 stays.
 
 ## Releases
 
-Pushing a `v*` tag builds the bundle on an Intel macOS runner and publishes it
-as a GitHub Release with its SHA-256 checksum:
+Pushing a `v*` tag builds a universal bundle on an Intel macOS runner and
+publishes it as a GitHub Release with its SHA-256 checksum:
 
 ```sh
 # The tag has to match the version in Cargo.toml; the workflow refuses to
@@ -300,6 +304,15 @@ git push origin v1.0.0
 
 `.github/workflows/release.yml` can also be run by hand from the Actions tab
 with a tag as input.
+
+Locally, `./scripts/bundle.sh` builds for this machine only, which is quick.
+`./scripts/bundle.sh --universal` builds both architectures and `lipo`s them
+together, the way the release does.
+
+The released bundle is **not signed or notarised**. That is fine for a build you
+compiled yourself, and it is the main thing standing between this and something
+other people can install without being told the app is damaged. Signing needs an
+Apple Developer Program membership.
 
 ## Known limitations
 
