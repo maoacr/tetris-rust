@@ -49,16 +49,18 @@ jobs:
           fi
           echo "version=$manifest" >> "$GITHUB_ENV"
 
+      # Universal: the game is tuned for Intel, but an Apple Silicon Mac should
+      # not have to run it through Rosetta to play it.
       - name: Build the bundle
-        run: ./scripts/bundle.sh
+        run: ./scripts/bundle.sh --universal
 
       - name: Package it
         run: |
           set -euo pipefail
           # `ditto` is what macOS itself uses: it preserves the bundle's
           # structure and resource forks, which a plain `zip` does not.
-          ditto -c -k --keepParent target/Tetris.app "Tetris-${{ env.version }}-macos-x86_64.zip"
-          shasum -a 256 "Tetris-${{ env.version }}-macos-x86_64.zip" | tee checksums.txt
+          ditto -c -k --keepParent target/Tetris.app "Tetris-${{ env.version }}-macos-universal.zip"
+          shasum -a 256 "Tetris-${{ env.version }}-macos-universal.zip" | tee checksums.txt
 
       - name: Publish the release
         env:
@@ -86,12 +88,12 @@ jobs:
 
           ## Requirements
 
-          A Mac with an **Intel** processor, running macOS 11 or newer. The
-          build targets x86_64 and is tuned for it; it does not run natively on
-          Apple Silicon.
+          macOS 11 or newer. The bundle is universal, so it runs natively on
+          both **Intel** and **Apple Silicon** Macs. It is developed and tuned
+          on an Intel MacBook Pro.
           NOTES
           gh release create "$tag" \
-            "Tetris-${{ env.version }}-macos-x86_64.zip" \
+            "Tetris-${{ env.version }}-macos-universal.zip" \
             checksums.txt \
             --title "Tetris $tag" \
             --notes-file "$notes_file" \
