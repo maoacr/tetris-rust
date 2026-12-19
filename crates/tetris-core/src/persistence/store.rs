@@ -100,8 +100,10 @@ pub fn data_directory() -> Result<PathBuf, StoreError> {
     {
         // Roaming rather than local: a few hundred bytes of records and
         // settings are exactly what a roaming profile is for.
-        let roaming =
-            non_empty_var("APPDATA").map_or_else(|| home_directory().map(|home| home.join("AppData").join("Roaming")), Ok)?;
+        let roaming = non_empty_var("APPDATA").map_or_else(
+            || home_directory().map(|home| home.join("AppData").join("Roaming")),
+            Ok,
+        )?;
         Ok(roaming.join("Tetris"))
     }
 
@@ -118,11 +120,6 @@ pub fn data_directory() -> Result<PathBuf, StoreError> {
 }
 
 /// The user's home directory, as the platform reports it.
-#[cfg(any(
-    target_os = "macos",
-    target_os = "windows",
-    not(any(target_os = "macos", target_os = "windows"))
-))]
 fn home_directory() -> Result<PathBuf, StoreError> {
     #[cfg(windows)]
     let variable = "USERPROFILE";
@@ -407,7 +404,11 @@ mod tests {
 
         // Wherever it lands, it must be an absolute path with the application's
         // own folder at the end, never a bare relative name.
-        assert!(directory.is_absolute(), "{} is not absolute", directory.display());
+        assert!(
+            directory.is_absolute(),
+            "{} is not absolute",
+            directory.display()
+        );
     }
 
     #[test]
