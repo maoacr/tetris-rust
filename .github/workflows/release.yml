@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and publish, for example v1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bundle:
+    name: Build and publish Tetris.app
+    # Intel, deliberately: the build is tuned for x86_64 Macs and the artifact
+    # is meant to run on one.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Install the toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Make sure the Metal toolchain is present
+        run: xcodebuild -downloadComponent MetalToolchain || true
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      # A tag that disagrees with the manifest would ship a build labelled with
+      # a version it does not carry, so stop before that reaches anyone.
+      - name: Check the tag matches the manifest
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag || github.ref_name }}"
+          manifest="$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "$tag" != "v$manifest" ]; then
+            echo "::error::tag $tag does not match version $manifest in Cargo.toml"
+            exit 1
+          fi
+          echo "version=$manifest" >> "$GITHUB_ENV"
+
+      - name: Build the bundle
+        run: ./scripts/bundle.sh
+
+      - name: Package it
+        run: |
+          set -euo pipefail
+          # `ditto` is what macOS itself uses: it preserves the bundle's
+          # structure and resource forks, which a plain `zip` does not.
+          ditto -c -k --keepParent target/Tetris.app "Tetris-${{ env.version }}-macos-x86_64.zip"
+          shasum -a 256 "Tetris-${{ env.version }}-macos-x86_64.zip" | tee checksums.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag || github.ref_name }}"
+          notes_file="$(mktemp)"
+          cat > "$notes_file" <<'NOTES'
+          ## Install
+
+          Download the zip, unzip it, and drag `Tetris.app` to your
+          Applications folder.
+
+          The build is **not signed or notarised**, so the first launch needs
+          one extra step. macOS will otherwise say the app is damaged, which it
+          is not — it simply has no developer certificate attached.
+
+          Either right-click the app and choose **Open**, then **Open** again
+          in the dialog, or clear the download flag from a terminal:
+
+          ```sh
+          xattr -dr com.apple.quarantine /Applications/Tetris.app
+          ```
+
+          ## Requirements
+
+          A Mac with an **Intel** processor, running macOS 11 or newer. The
+          build targets x86_64 and is tuned for it; it does not run natively on
+          Apple Silicon.
+          NOTES
+          gh release create "$tag" \
+            "Tetris-${{ env.version }}-macos-x86_64.zip" \
+            checksums.txt \
+            --title "Tetris $tag" \
+            --notes-file "$notes_file" \
+            --generate-notes

@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to the same branch makes the previous run irrelevant.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # A warning that nobody is forced to read is a warning that stays.
+  RUSTFLAGS: -D warnings
+
+jobs:
+  # The rules have no user interface, so they compile and test on Linux in
+  # about a minute. This is the fast feedback loop, and it exists because the
+  # core crate never mentions a window, a GPU, or a pixel.
+  rules:
+    name: Rules and saved data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rules
+
+      # Formatting is checked here rather than in the macOS job because it only
+      # needs to parse the sources, not build them.
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy -p tetris-core --all-targets
+
+      - name: Test
+        run: cargo test -p tetris-core
+
+  # The real thing, on the hardware it targets.
+  app:
+    name: Application
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      # GPUI compiles its Metal shaders at build time, and recent Xcode ships
+      # the Metal compiler as a separate component. This is a no-op when the
+      # runner image already has it, and the build fails with a clear message
+      # if the download is ever refused.
+      - name: Make sure the Metal toolchain is present
+        run: xcodebuild -downloadComponent MetalToolchain || true
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: app
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets
+
+      - name: Test
+        run: cargo test --workspace
+
+      # Debug settings differ enough from release that a release-only breakage
+      # is possible; catching it here is cheaper than catching it at tag time.
+      - name: Build the release profile
+        run: cargo build --workspace --release

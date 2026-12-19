@@ -52,4 +52,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# An ad-hoc signature carries no identity and does not satisfy Gatekeeper, but
+# it does make the bundle a valid signed binary, which keeps macOS from
+# refusing to launch it outright on stricter configurations.
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "$APP" >/dev/null 2>&1 \
+        || echo "aviso: no se pudo firmar el bundle (no es necesario para ejecutarlo localmente)"
+fi
+
 echo "Listo: $APP"
