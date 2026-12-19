@@ -1,15 +1,43 @@
 # Tetris
 
+[![CI](https://github.com/maoacr/tetris-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/maoacr/tetris-rust/actions/workflows/ci.yml)
+
 A complete Tetris for macOS, written in Rust and rendered with
 [GPUI](https://gpui.rs), the GPU-accelerated UI framework behind Zed.
+
+**It runs on a MacBook Pro with an Intel processor.** That is the machine it was
+written on and the one it is tuned for: the build targets x86_64, and the
+profile and renderer choices are measured against an Intel Core i9-9880H with
+integrated Intel UHD Graphics 630 driving a 3072x1920 Retina display. It does
+not run natively on Apple Silicon.
 
 The rules are the standard ones: seven tetrominoes, Super Rotation System with
 wall kicks, a seven-bag randomizer, lock delay, twenty speed levels, and the
 usual scoring table including back-to-back Tetrises and combos.
 
+## Install
+
+Download the latest zip from
+[Releases](https://github.com/maoacr/tetris-rust/releases), unzip it, and drag
+`Tetris.app` into your Applications folder.
+
+The build is **not signed or notarised**, so the first launch needs one extra
+step. macOS will otherwise say the app is damaged, which it is not — it simply
+has no developer certificate attached. Either right-click the app and choose
+**Open**, then **Open** again in the dialog, or clear the download flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Tetris.app
+```
+
 ## Requirements
 
+To run the released build:
+
+- A Mac with an **Intel** processor
 - macOS 11 or newer
+
+To build it yourself, additionally:
 - A recent stable Rust toolchain (`rustup update stable`)
 - Xcode with the Metal Toolchain component installed:
 
@@ -220,15 +248,43 @@ rather than overwritten. It is safe to delete.
 
 Neither crate opens a network connection, and both are `#![forbid(unsafe_code)]`.
 
-## Tests
+## Tests and CI
 
 ```sh
-cargo test -p tetris-core
+cargo test -p tetris-core   # the rules, in under a second
+cargo test --workspace      # everything, including the layout
 ```
 
 The rules are covered end to end — rotation and kicks, line clears, lock delay
 and its reset budget, the scoring table, level progression, both ways a game
-ends — along with the store's atomicity, permissions and damage handling.
+ends — along with the store's atomicity, permissions and damage handling, and
+the responsive layout's sizing.
+
+`.github/workflows/ci.yml` runs on every push and pull request, in two jobs:
+
+- **Rules and saved data**, on Linux. The core crate has no user interface, so
+  it compiles and tests anywhere in about a minute. This is the fast feedback
+  loop, and it exists because of the crate split.
+- **Application**, on an Intel macOS runner. Lints, tests and builds the whole
+  workspace in both profiles, on the architecture the game ships for.
+
+Warnings are errors in CI. A warning nobody is forced to read is a warning that
+stays.
+
+## Releases
+
+Pushing a `v*` tag builds the bundle on an Intel macOS runner and publishes it
+as a GitHub Release with its SHA-256 checksum:
+
+```sh
+# The tag has to match the version in Cargo.toml; the workflow refuses to
+# publish a build labelled with a version it does not carry.
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+`.github/workflows/release.yml` can also be run by hand from the Actions tab
+with a tag as input.
 
 ## Known limitations
 
