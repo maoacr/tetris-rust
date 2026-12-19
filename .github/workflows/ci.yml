@@ -79,3 +79,36 @@ jobs:
       # is possible; catching it here is cheaper than catching it at tag time.
       - name: Build the release profile
         run: cargo build --workspace --release
+
+      # The released bundle is universal, so the other half has to keep
+      # compiling too.
+      - name: Check the Apple Silicon half of the universal build
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo check -p tetris --target aarch64-apple-darwin
+
+  # Whether the game builds on Windows is an open question, and the only honest
+  # way to answer it is to try. The rules are expected to pass; the GPUI half is
+  # what this job is really asking about.
+  windows:
+    name: Application (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+
+      - name: Lint and test the rules
+        run: |
+          cargo clippy -p tetris-core --all-targets
+          cargo test -p tetris-core
+
+      - name: Build the application
+        run: cargo build -p tetris
