@@ -7,14 +7,18 @@
 //!   in the same directory, are flushed to disk, and only then renamed over the
 //!   target. A rename within a directory is atomic, so a reader sees either the
 //!   old file or the new one, never a truncated mix.
-//! * **Saved files stay private.** The directory is created as `0700` and files
-//!   as `0600`, so another account on the machine cannot read or rewrite them.
+//! * **Saved files stay private.** On Unix the directory is created as `0700`
+//!   and the files as `0600`, so another account on the machine cannot read or
+//!   rewrite them. Windows has no such mode bits; there the privacy comes from
+//!   the location instead, since everything under the roaming application data
+//!   folder already lives inside the user's own profile.
 //! * **A damaged file never takes the game down.** Anything unreadable is set
 //!   aside rather than parsed or deleted, and the caller continues with
 //!   defaults.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
+#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -29,15 +33,18 @@ use serde::de::DeserializeOwned;
 const MAX_FILE_BYTES: u64 = 64 * 1024;
 
 /// Permissions for the data directory: owner access only.
+#[cfg(unix)]
 const DIRECTORY_MODE: u32 = 0o700;
 
 /// Permissions for saved files: owner read and write only.
+#[cfg(unix)]
 const FILE_MODE: u32 = 0o600;
 
 /// Why a saved file could not be written.
 #[derive(Debug)]
 pub enum StoreError {
-    /// The home directory could not be determined, so there is nowhere to save.
+    /// The per-user data directory could not be determined, so there is
+    /// nowhere to save.
     NoHomeDirectory,
     /// The filesystem rejected the write.
     Io(std::io::Error),
@@ -49,7 +56,7 @@ impl std::fmt::Display for StoreError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             StoreError::NoHomeDirectory => {
-                write!(formatter, "could not locate the home directory")
+                write!(formatter, "could not locate the user's data directory")
             }
             StoreError::Io(error) => write!(formatter, "could not write the file: {error}"),
             StoreError::Encode(error) => write!(formatter, "could not encode the data: {error}"),
@@ -73,17 +80,74 @@ impl From<serde_json::Error> for StoreError {
 
 /// The directory holding the game's saved files.
 ///
-/// On macOS this is `~/Library/Application Support/Tetris`, the location the
-/// platform reserves for an application's own data.
+/// Each platform reserves a different place for an application's own data, and
+/// putting the files anywhere else is how saves end up in a backup nobody
+/// wanted or outside one somebody did:
+///
+/// * macOS: `~/Library/Application Support/Tetris`
+/// * Windows: `%APPDATA%\Tetris`
+/// * Everywhere else: `$XDG_DATA_HOME/tetris`, or `~/.local/share/tetris`
 pub fn data_directory() -> Result<PathBuf, StoreError> {
-    let home = std::env::var_os("HOME").ok_or(StoreError::NoHomeDirectory)?;
-    if home.is_empty() {
-        return Err(StoreError::NoHomeDirectory);
+    #[cfg(target_os = "macos")]
+    {
+        Ok(home_directory()?
+            .join("Library")
+            .join("Application Support")
+            .join("Tetris"))
     }
-    Ok(Path::new(&home)
-        .join("Library")
-        .join("Application Support")
-        .join("Tetris"))
+
+    #[cfg(target_os = "windows")]
+    {
+        // Roaming rather than local: a few hundred bytes of records and
+        // settings are exactly what a roaming profile is for.
+        let roaming =
+            non_empty_var("APPDATA").map_or_else(|| home_directory().map(|home| home.join("AppData").join("Roaming")), Ok)?;
+        Ok(roaming.join("Tetris"))
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        // The directory name is lowercase here because that is the convention
+        // everywhere this branch applies.
+        let base = match non_empty_var("XDG_DATA_HOME") {
+            Some(directory) => directory,
+            None => home_directory()?.join(".local").join("share"),
+        };
+        Ok(base.join("tetris"))
+    }
+}
+
+/// The user's home directory, as the platform reports it.
+#[cfg(any(
+    target_os = "macos",
+    target_os = "windows",
+    not(any(target_os = "macos", target_os = "windows"))
+))]
+fn home_directory() -> Result<PathBuf, StoreError> {
+    #[cfg(windows)]
+    let variable = "USERPROFILE";
+    #[cfg(not(windows))]
+    let variable = "HOME";
+
+    non_empty_var(variable).ok_or(StoreError::NoHomeDirectory)
+}
+
+/// An environment variable as a path, treating "set but empty" as "not set".
+fn non_empty_var(name: &str) -> Option<PathBuf> {
+    non_empty_path(std::env::var_os(name))
+}
+
+/// The rule itself, kept separate from the environment so it can be tested
+/// without a test having to mutate global state to do it.
+///
+/// An empty value would otherwise resolve to the filesystem root, which is the
+/// last place saved games should land.
+fn non_empty_path(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let value = value?;
+    if value.is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(value))
 }
 
 /// Reads and decodes the file at `path`.
@@ -154,12 +218,12 @@ pub fn write<T: Serialize>(path: &Path, value: &T) -> Result<(), StoreError> {
     // filesystem, which is what makes it atomic.
     let temporary_path = path.with_extension("json.tmp");
     {
-        let mut temporary = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(FILE_MODE)
-            .open(&temporary_path)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        options.mode(FILE_MODE);
+
+        let mut temporary = options.open(&temporary_path)?;
         temporary.write_all(&encoded)?;
         // Without this the rename can land before the contents do, leaving an
         // empty file behind a power loss.
@@ -182,16 +246,22 @@ pub fn remove(path: &Path) -> Result<(), StoreError> {
     }
 }
 
-/// Creates `directory` if needed and restricts it to its owner.
+/// Creates `directory` if needed and, where the platform has a notion of it,
+/// restricts it to its owner.
 fn create_private_directory(directory: &Path) -> Result<(), StoreError> {
     fs::create_dir_all(directory)?;
-    // `create_dir_all` applies the process umask, which may be more permissive
-    // than intended, so the mode is set explicitly afterwards.
-    let mut permissions = fs::metadata(directory)?.permissions();
-    if permissions.mode() & 0o777 != DIRECTORY_MODE {
-        permissions.set_mode(DIRECTORY_MODE);
-        fs::set_permissions(directory, permissions)?;
+
+    #[cfg(unix)]
+    {
+        // `create_dir_all` applies the process umask, which may be more
+        // permissive than intended, so the mode is set explicitly afterwards.
+        let mut permissions = fs::metadata(directory)?.permissions();
+        if permissions.mode() & 0o777 != DIRECTORY_MODE {
+            permissions.set_mode(DIRECTORY_MODE);
+            fs::set_permissions(directory, permissions)?;
+        }
     }
+
     Ok(())
 }
 
@@ -225,6 +295,7 @@ mod tests {
         assert_eq!(read::<Vec<u32>>(&path), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn saved_files_are_readable_only_by_their_owner() {
         let directory = tempfile::tempdir().expect("a temporary directory");
@@ -310,8 +381,46 @@ mod tests {
     }
 
     #[test]
-    fn the_data_directory_sits_under_the_platform_support_folder() {
-        let directory = data_directory().expect("a home directory in the test environment");
-        assert!(directory.ends_with("Library/Application Support/Tetris"));
+    fn the_data_directory_sits_where_the_platform_reserves_for_app_data() {
+        let directory = data_directory().expect("a data directory in the test environment");
+
+        #[cfg(target_os = "macos")]
+        assert!(
+            directory.ends_with("Library/Application Support/Tetris"),
+            "unexpected directory: {}",
+            directory.display()
+        );
+
+        #[cfg(target_os = "windows")]
+        assert!(
+            directory.ends_with("Tetris"),
+            "unexpected directory: {}",
+            directory.display()
+        );
+
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        assert!(
+            directory.ends_with("tetris"),
+            "unexpected directory: {}",
+            directory.display()
+        );
+
+        // Wherever it lands, it must be an absolute path with the application's
+        // own folder at the end, never a bare relative name.
+        assert!(directory.is_absolute(), "{} is not absolute", directory.display());
+    }
+
+    #[test]
+    fn an_empty_environment_value_counts_as_unset() {
+        use std::ffi::OsString;
+
+        // A variable set to nothing would otherwise resolve to the filesystem
+        // root, which is the last place saved games should land.
+        assert_eq!(non_empty_path(Some(OsString::from(""))), None);
+        assert_eq!(non_empty_path(None), None);
+        assert_eq!(
+            non_empty_path(Some(OsString::from("/somewhere"))),
+            Some(PathBuf::from("/somewhere"))
+        );
     }
 }
