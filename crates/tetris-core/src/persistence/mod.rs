@@ -8,4 +8,4 @@ pub mod scores;
 pub mod settings;
 mod store;
 
-pub use store::{data_directory, StoreError};
+pub use store::{StoreError, data_directory};

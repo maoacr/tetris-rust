@@ -68,7 +68,11 @@ impl Opacity {
 
     /// An opacity of `percent`, clamped into range.
     pub const fn new(percent: u8) -> Self {
-        Self(if percent > Self::MAX { Self::MAX } else { percent })
+        Self(if percent > Self::MAX {
+            Self::MAX
+        } else {
+            percent
+        })
     }
 
     /// The value as the player sees it, from 0 to 100.
@@ -389,7 +393,10 @@ mod tests {
     fn a_file_missing_newer_fields_still_loads() {
         let decoded: Settings = serde_json::from_str(r#"{"accent":"Emerald"}"#).unwrap();
         assert_eq!(decoded.accent, AccentColor::Emerald);
-        assert_eq!(decoded.show_ghost_piece, Settings::default().show_ghost_piece);
+        assert_eq!(
+            decoded.show_ghost_piece,
+            Settings::default().show_ghost_piece
+        );
     }
 
     #[test]
@@ -429,5 +436,4 @@ mod tests {
         assert_ne!(customised.high_contrast, defaults.high_contrast);
         assert_ne!(customised.reduce_motion, defaults.reduce_motion);
     }
-
 }

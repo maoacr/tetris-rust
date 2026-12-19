@@ -80,7 +80,10 @@ fn write_piece(rows: &mut [[CellView; BOARD_WIDTH]], piece: &ActivePiece, view: 
         let Ok(column) = usize::try_from(column) else {
             continue;
         };
-        if let Some(cell) = rows.get_mut(visible_row).and_then(|row| row.get_mut(column)) {
+        if let Some(cell) = rows
+            .get_mut(visible_row)
+            .and_then(|row| row.get_mut(column))
+        {
             *cell = view;
         }
     }
@@ -183,21 +186,18 @@ pub fn piece_preview(
         .flex_col()
         .gap(gap)
         .children((0..size).map(move |row| {
-            div()
-                .flex()
-                .gap(gap)
-                .children((0..size).map(move |column| {
-                    let occupied = cells.iter().any(|(cell_column, cell_row)| {
-                        *cell_column == column as i32 && *cell_row == row as i32
-                    });
-                    if occupied {
-                        block(theme, CellView::Filled(kind), cell)
-                    } else {
-                        // Empty preview cells are left transparent so the piece
-                        // reads as a shape rather than as a grid with holes.
-                        div().w(cell).h(cell)
-                    }
-                }))
+            div().flex().gap(gap).children((0..size).map(move |column| {
+                let occupied = cells.iter().any(|(cell_column, cell_row)| {
+                    *cell_column == column as i32 && *cell_row == row as i32
+                });
+                if occupied {
+                    block(theme, CellView::Filled(kind), cell)
+                } else {
+                    // Empty preview cells are left transparent so the piece
+                    // reads as a shape rather than as a grid with holes.
+                    div().w(cell).h(cell)
+                }
+            }))
         }))
 }
 

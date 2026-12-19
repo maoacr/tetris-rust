@@ -363,9 +363,7 @@ impl Game {
         });
         let level_after = self.level();
         if level_after > level_before {
-            self.announcement = Some(Announcement::LevelReached {
-                level: level_after,
-            });
+            self.announcement = Some(Announcement::LevelReached { level: level_after });
         }
     }
 
@@ -397,7 +395,11 @@ impl Game {
 fn settled_spawn(board: &Board, kind: PieceKind) -> ActivePiece {
     let spawned = ActivePiece::spawned(kind);
     let dropped = spawned.translated(0, 1);
-    if board.accepts(&dropped) { dropped } else { spawned }
+    if board.accepts(&dropped) {
+        dropped
+    } else {
+        spawned
+    }
 }
 
 impl Default for Game {
@@ -487,7 +489,8 @@ mod tests {
         // Fill the field right below the spawn area so the arrival drop is
         // blocked; the piece must still be placed rather than vanish.
         for column in 0..BOARD_WIDTH {
-            game.board_mut().set_cell(column, BUFFER_HEIGHT, PieceKind::I);
+            game.board_mut()
+                .set_cell(column, BUFFER_HEIGHT, PieceKind::I);
         }
         game.force_active_piece(piece_at(PieceKind::O, SPAWN_COLUMN, 0));
         game.hard_drop();
@@ -724,9 +727,10 @@ mod tests {
             }
         }
         assert!(
-            announcements
-                .iter()
-                .any(|announcement| matches!(announcement, Announcement::LevelReached { level: 2 })),
+            announcements.iter().any(|announcement| matches!(
+                announcement,
+                Announcement::LevelReached { level: 2 }
+            )),
             "expected a level-up announcement, got {announcements:?}"
         );
     }

@@ -124,7 +124,11 @@ pub fn control_with_value(
         .child(
             div()
                 .text_sm()
-                .text_color(if is_selected { theme.accent } else { theme.text })
+                .text_color(if is_selected {
+                    theme.accent
+                } else {
+                    theme.text
+                })
                 .child(value),
         )
 }
@@ -192,7 +196,11 @@ pub fn slider(
                 .child(
                     div()
                         .text_sm()
-                        .text_color(if is_selected { theme.accent } else { theme.text })
+                        .text_color(if is_selected {
+                            theme.accent
+                        } else {
+                            theme.text
+                        })
                         .child(format!("{percent}%")),
                 ),
         )
@@ -257,11 +265,7 @@ pub fn key_hint(
 }
 
 /// A screen heading.
-pub fn heading(
-    theme: &Theme,
-    metrics: &Metrics,
-    text: impl Into<SharedString>,
-) -> Stateful<Div> {
+pub fn heading(theme: &Theme, metrics: &Metrics, text: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id("heading")
         .role(Role::Heading)
@@ -277,7 +281,11 @@ pub fn heading(
 /// It dims the board rather than covering it with a card, and is marked as a
 /// dialog so assistive technology treats what is underneath as out of reach,
 /// which matches what the keyboard does.
-pub fn overlay(theme: &Theme, label: impl Into<SharedString>, content: AnyElement) -> Stateful<Div> {
+pub fn overlay(
+    theme: &Theme,
+    label: impl Into<SharedString>,
+    content: AnyElement,
+) -> Stateful<Div> {
     div()
         .id("overlay")
         .role(Role::Dialog)

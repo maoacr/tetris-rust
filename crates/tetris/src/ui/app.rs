@@ -168,10 +168,7 @@ impl TetrisApp {
             game: None,
             selection: 0,
             confirming_clear: false,
-            horizontal_repeat: AutoRepeat::new(
-                HORIZONTAL_REPEAT_DELAY,
-                HORIZONTAL_REPEAT_INTERVAL,
-            ),
+            horizontal_repeat: AutoRepeat::new(HORIZONTAL_REPEAT_DELAY, HORIZONTAL_REPEAT_INTERVAL),
             horizontal_direction: 0,
             soft_drop_repeat: AutoRepeat::new(SOFT_DROP_INTERVAL, SOFT_DROP_INTERVAL),
             loop_task: None,
@@ -250,11 +247,7 @@ impl TetrisApp {
                 if self.is_in_play() {
                     Vec::new()
                 } else {
-                    vec![
-                        Command::ResumeGame,
-                        Command::RestartGame,
-                        Command::OpenMenu,
-                    ]
+                    vec![Command::ResumeGame, Command::RestartGame, Command::OpenMenu]
                 }
             }
             Screen::GameOver => {
@@ -449,9 +442,7 @@ impl TetrisApp {
         };
         self.announcement = SharedString::from(format!(
             "Fin de la partida. Puntaje {}, nivel {}, {} líneas.",
-            entry.score,
-            entry.level,
-            entry.lines
+            entry.score, entry.level, entry.lines
         ));
         self.pending_score = self.scores.qualifies(entry.score).then_some(entry);
         self.player_name.clear();
@@ -921,9 +912,11 @@ impl Render for TetrisApp {
             // A drag is tracked from the window, not from the track: once the
             // pointer leaves the slider the control would stop hearing about it,
             // and the knob would stick halfway across.
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                this.on_slider_dragged(event, cx)
-            }))
+            .on_mouse_move(
+                cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                    this.on_slider_dragged(event, cx)
+                }),
+            )
             .on_mouse_up(
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.on_slider_released(cx)),

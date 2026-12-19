@@ -165,10 +165,7 @@ pub fn game_over(
                 )
                 .when(qualified, |screen| screen.child(name_field(app, theme)))
                 .when(!qualified, |screen| {
-                    screen.child(caption(
-                        theme,
-                        "Este puntaje no entra en los diez mejores.",
-                    ))
+                    screen.child(caption(theme, "Este puntaje no entra en los diez mejores."))
                 })
                 .child(command_list(app, theme, cx))
                 .children(notice(app, theme)),
@@ -276,7 +273,9 @@ pub fn settings(
                     .role(Role::Alert)
                     .text_sm()
                     .text_color(theme.text)
-                    .child("Se van a borrar los diez récords guardados. Esto no se puede deshacer."),
+                    .child(
+                        "Se van a borrar los diez récords guardados. Esto no se puede deshacer.",
+                    ),
             )
             .child(command_list(app, theme, cx))
     } else {
@@ -447,15 +446,12 @@ fn command_list(app: &TetrisApp, theme: &Theme, cx: &mut Context<TetrisApp>) -> 
                 other => control(theme, element_id(other), label(other), is_selected),
             };
 
-            element
-                .aria_position_in_set(index + 1)
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
-                        this.on_control_pressed(command, event, window, cx)
-                    }),
-                )
-
+            element.aria_position_in_set(index + 1).on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    this.on_control_pressed(command, event, window, cx)
+                }),
+            )
         }))
 }
 

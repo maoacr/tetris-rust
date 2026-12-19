@@ -164,7 +164,10 @@ mod tests {
     fn every_level_schedules_a_tick_the_display_can_show() {
         for level in 1..=MAX_LEVEL {
             let step = gravity_step(level);
-            assert!(step.interval >= MINIMUM_TICK, "level {level} ticks too fast");
+            assert!(
+                step.interval >= MINIMUM_TICK,
+                "level {level} ticks too fast"
+            );
             assert!(step.rows >= 1, "level {level} would not move the piece");
         }
     }

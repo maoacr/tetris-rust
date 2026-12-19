@@ -155,7 +155,6 @@ impl Board {
 
         cleared
     }
-
 }
 
 #[cfg(test)]
@@ -213,7 +212,6 @@ mod tests {
         board.lock(&resting);
         assert!(!board.accepts(&resting));
     }
-
 
     #[test]
     fn clearing_four_rows_at_once_reports_a_tetris() {
