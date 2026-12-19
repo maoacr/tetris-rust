@@ -165,6 +165,21 @@ tetris-core/src/
     settings.rs    player preferences
 ```
 
+## The icon
+
+`assets/icon.svg` is the source: the same black to ultramarine green the window
+is tinted with, and a T drawn from the same kind of rounded rectangle the game
+draws its blocks with. It is geometry rather than type, so it stays crisp at
+sixteen points and needs no particular font to be installed.
+
+`assets/AppIcon.icns` is committed, so building the app needs no image tooling.
+After changing the artwork, regenerate it:
+
+```sh
+brew install librsvg   # only needed for this step
+./scripts/make-icon.sh
+```
+
 ## Tuning for this machine
 
 This build is tuned for an Intel Core i9-9880H with an Intel UHD Graphics 630

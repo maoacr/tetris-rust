@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The application icon.
+
+  Drawn as geometry rather than set in a typeface: the T is built from the same
+  kind of rounded rectangle the game draws its blocks with, so it stays crisp at
+  sixteen points and needs no font to be present when the icon is generated.
+
+  The 1024 canvas carries a 100 point margin on every side, which is the room
+  macOS expects for an icon's drop shadow. The artwork itself is the 824 square
+  inside it.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- The same black to ultramarine green the window is tinted with. -->
+    <linearGradient id="glass" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#05080C"/>
+      <stop offset="1" stop-color="#07322B"/>
+    </linearGradient>
+
+    <!-- A light along the top edge, the way a pane of glass catches it. -->
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- The rounded square, at the corner radius macOS has used since Big Sur. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glass)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#sheen)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!--
+    The letter, in the accent the interface is built around. The crossbar's
+    outer corners are rounded and the junction underneath it is square, which is
+    what makes the shape read as a T rather than as two bars.
+  -->
+  <g fill="#2BE6B0">
+    <rect x="312" y="300" width="400" height="104" rx="26"/>
+    <rect x="460" y="300" width="104" height="424" rx="26"/>
+  </g>
+</svg>
