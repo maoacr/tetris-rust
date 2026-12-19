@@ -1,0 +1,239 @@
+# Tetris
+
+A complete Tetris for macOS, written in Rust and rendered with
+[GPUI](https://gpui.rs), the GPU-accelerated UI framework behind Zed.
+
+The rules are the standard ones: seven tetrominoes, Super Rotation System with
+wall kicks, a seven-bag randomizer, lock delay, twenty speed levels, and the
+usual scoring table including back-to-back Tetrises and combos.
+
+## Requirements
+
+- macOS 11 or newer
+- A recent stable Rust toolchain (`rustup update stable`)
+- Xcode with the Metal Toolchain component installed:
+
+  ```sh
+  xcodebuild -downloadComponent MetalToolchain
+  ```
+
+  GPUI compiles its Metal shaders at build time. Xcode 26 ships the Metal
+  compiler as a separate download, and without it the build fails with
+  `cannot execute tool 'metal' due to missing Metal Toolchain`.
+
+A second GPUI detail is worth knowing before changing dependencies: `font-kit`
+is **not** one of `gpui_platform`'s default features, and on macOS it is what
+supplies the glyph rasterizer. Without it the application builds, opens, lays
+out and draws every shape correctly, and renders no text at all. It is enabled
+explicitly in `crates/tetris/Cargo.toml`.
+
+## Running
+
+```sh
+cargo run --release -p tetris
+```
+
+To build a proper application bundle:
+
+```sh
+./scripts/bundle.sh
+open target/Tetris.app
+```
+
+The bundle is worth building on a dual-GPU Mac. Its `Info.plist` sets
+`NSSupportsAutomaticGraphicsSwitching`, which tells macOS the game is happy on
+the integrated GPU. A bare binary does not carry that key, so opening a Metal
+device wakes the discrete GPU — a real cost in battery and heat for a game that
+draws a few hundred rectangles.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| ← → | Move the piece sideways |
+| ↓ | Soft drop (one point per row) |
+| ↑ | Rotate 90° clockwise |
+| Space | Hard drop (two points per row) |
+| Esc | Pause, or go back |
+| ↑ ↓ / Return | Navigate and activate menu items |
+| ← → | Move a slider in Settings |
+| ⌘Q | Quit |
+
+Held keys repeat on the game's own schedule rather than the system's: sideways
+movement starts repeating after 150 ms and then moves every 40 ms, and soft drop
+descends every 50 ms. The operating system's key repeat is deliberately ignored,
+because its first repeat lands roughly half a second after the press and its
+rate is a system-wide typing preference — both far too slow to place a piece.
+
+## Look
+
+The window is a single rounded sheet of glass over whatever macOS blurs behind
+it. Nothing inside is boxed: the type, the spacing and the board carry the
+structure, and only the selected control is drawn.
+
+- **Light and dark.** Settings offers light, dark, or following the system; the
+  system option switches along with macOS while the game is running.
+- **Window transparency** and **piece transparency** are sliders from 0 to 100.
+  Both take effect as they move, so the track doubles as the preview: dragging
+  the window's opacity restyles the window under the hand dragging it. Drag the
+  track, or select it and use the arrow keys.
+- **The pieces have no colours.** They are a single dark grey, kept legible by
+  the outline every block carries rather than by hue. That outline is also what
+  keeps them readable at a low opacity: at zero they become wireframes rather
+  than disappearing.
+- **A cleared line is marked where it was.** Once the stack falls, nothing on
+  the board says which lines went, so the rows are highlighted at the positions
+  they held before the collapse. With a single colour on the board, this is the
+  only feedback that a line went at all.
+
+## Sizing
+
+Nothing has a fixed size. The board is measured from the window, so the game is
+equally at home filling the screen and parked in a narrow column beside
+something else. Everything else is measured from the board, which keeps the
+proportions intact at every size.
+
+There are three layouts, and the window picks one:
+
+| Window | What is drawn |
+| --- | --- |
+| Roomy | Board, with the readings and the key reference beside it |
+| Under ~520 wide | Board, with the readings underneath |
+| Under ~430 wide or ~520 tall | The board, and nothing else |
+
+The smallest layout is the game and nothing but the game: the score, the
+previews and the key reference all step aside so the board gets the whole
+window. Growing the window back trades a little board size for the readings
+returning, which is the one place where a bigger window gives a smaller board —
+deliberately, and covered by a test that says so.
+
+Blocks stay between 11 and 48 points: past that a bigger window gains nothing
+but margin.
+
+## Layout
+
+```
+crates/
+  tetris-core/    the rules and the saved data, with no user interface
+  tetris/         the window, the drawing, and the keyboard
+```
+
+`tetris-core` never mentions a window, a GPU, or a pixel, so a whole game can be
+played out in a test without opening anything. That is not only tidiness: it
+means the rules can be tested on a machine that cannot compile Metal shaders.
+
+```
+tetris-core/src/
+  game/
+    tetromino.rs   the seven shapes and the SRS wall-kick tables
+    board.rs       the playfield, collisions, and line clearing
+    randomizer.rs  the seven-bag piece source
+    scoring.rs     levels, gravity speed, and the points a clear is worth
+    state.rs       gravity, lock delay, scoring, and the two ways a game ends
+    input.rs       key auto-repeat
+  persistence/
+    store.rs       atomic, private, damage-tolerant file writes
+    scores.rs      the ten best games
+    settings.rs    player preferences
+```
+
+## Tuning for this machine
+
+This build is tuned for an Intel Core i9-9880H with an Intel UHD Graphics 630
+and a Radeon Pro 5500M, driving a 3072×1920 Retina display. The choices that
+follow from that hardware:
+
+- **`target-cpu=skylake`** in `.cargo/config.toml`. Coffee Lake is a Skylake
+  derivative, so this unlocks AVX2, FMA and BMI2. It is written out rather than
+  `native` so the build stays reproducible.
+- **Fat LTO and one codegen unit** in the release profile. The CPU has cache to
+  spare and sixteen threads to compile with.
+- **`panic` stays at `unwind`.** GPUI's text layout uses `catch_unwind`, so
+  `panic = "abort"` would turn a recoverable layout failure into a crash.
+- **The integrated GPU is preferred** through the bundle's Info.plist, as above.
+- **Flat fills, no per-block shadows.** The UHD 630 is shading four million
+  pixels; blur and shadow on two hundred blocks cost fill rate that the game has
+  no use for. The window gradient is one element drawn once, not one per panel.
+- **Nothing is redrawn unless something changed.** The game loop ticks at 60 Hz
+  — the panel's refresh rate — and calls for a repaint only when a tick actually
+  moved something. An idle board does no GPU work at all.
+- **Speed past level 15 drops several rows per tick** instead of ticking faster.
+  A tick shorter than a frame could never be seen, and waking a thermally
+  constrained i9 thousands of times a second to deliver invisible frames is pure
+  waste.
+- **Frame-rate ceilings while inactive, in Low Power Mode, and under thermal
+  pressure**, set through `WindowOptions`. This laptop shares a thermal budget
+  between CPU and GPU and throttles under sustained load; a backgrounded game
+  gives those frames back.
+- **Switching away pauses the game.** The player cannot see the board or release
+  a held key, so continuing to run serves nobody.
+
+## Accessibility
+
+- Every control is reachable and operable from the keyboard alone. Menus move
+  with the arrow keys and activate with Return, and the selection is marked by
+  border, fill and font weight together — never by colour alone.
+- The element tree carries AccessKit roles and labels: the menus are menus, the
+  records are a list with positions, the pause panel is a dialog, and the
+  confirmation before erasing records is an alert.
+- Announcements — a line clear, a level, a pause, the end of a game — are
+  published through a live region so a screen reader reads them as they happen.
+- The board is described in one sentence ("Pieza T en la columna 4. Pila de 7
+  filas.") rather than as two hundred labelled cells. A cell-by-cell tree is
+  technically more complete and practically unusable.
+- **High contrast** draws every block with its piece's letter. Since every block
+  is the same grey, that letter is the only thing telling the seven shapes apart
+  once they have landed. High contrast also raises both transparency sliders
+  from below, so a player who asked for legibility cannot end up with a window
+  and blocks they are unable to see because a slider was left near zero.
+- **Ghost piece** (on by default) outlines where the piece will land, which is
+  the single largest help to players who find it hard to judge a falling piece's
+  column.
+- **Reduce motion** is available for players who would rather the board stayed
+  still.
+- The transparency sliders are real sliders to assistive technology, with a
+  role, a range and their current value, and they are operable from the keyboard
+  alone.
+
+## Saved data
+
+Records and settings live in `~/Library/Application Support/Tetris`, the
+location macOS reserves for an application's own data. Clearing the records is
+in Settings, behind a confirmation.
+
+The store takes three precautions:
+
+- **A save never corrupts the previous one.** Writes go to a temporary file in
+  the same directory, are flushed to disk, and only then renamed over the
+  target. A reader sees either the old file or the new one, never a mix.
+- **Saved files stay private.** The directory is created `0700` and the files
+  `0600`, explicitly rather than by umask.
+- **A damaged file never takes the game down.** Anything unparsable or
+  implausibly large is moved aside rather than parsed or deleted, and the game
+  continues with defaults. Values read from disk pass through the same
+  validation as fresh ones, so a hand-edited file cannot put control characters,
+  impossible levels, or an out-of-range opacity on screen.
+
+If you ever find a `settings.json.unreadable` beside the settings, that is the
+quarantine working: a file the current build could not parse was set aside
+rather than overwritten. It is safe to delete.
+
+Neither crate opens a network connection, and both are `#![forbid(unsafe_code)]`.
+
+## Tests
+
+```sh
+cargo test -p tetris-core
+```
+
+The rules are covered end to end — rotation and kicks, line clears, lock delay
+and its reset budget, the scoring table, level progression, both ways a game
+ends — along with the store's atomicity, permissions and damage handling.
+
+## Known limitations
+
+- The name field on the game-over screen takes printable characters and
+  backspace. It does not handle composed input, so a name typed through an input
+  method will not appear.
+- There is no hold queue and no T-spin scoring. Neither is part of the original
+  game, and neither was asked for.

@@ -1,0 +1,9 @@
+# Tuned for this machine: Intel Core i9-9880H (Coffee Lake-H, x86_64).
+# `target-cpu=skylake` is the closest stable baseline and unlocks AVX2, FMA and
+# BMI2, which the board's bitwise row operations benefit from. Written
+# explicitly instead of `native` so the build stays reproducible.
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "target-cpu=skylake"]
+
+[build]
+jobs = 16

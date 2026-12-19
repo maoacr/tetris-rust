@@ -1,0 +1,6 @@
+# Normalise line endings so the history stays clean across platforms.
+* text=auto eol=lf
+
+# Keep Cargo.lock out of diff noise while still versioning it: it is a binary
+# in spirit, regenerated wholesale rather than edited by hand.
+Cargo.lock linguist-generated=true

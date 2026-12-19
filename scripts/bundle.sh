@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+#
+# Builds Tetris.app.
+#
+# The bundle exists for one reason beyond tidiness: an Info.plist is the only
+# way to tell macOS that this application is happy on the integrated GPU.
+# Without it, a plain binary on a dual-GPU MacBook Pro wakes the discrete Radeon
+# the moment it opens a Metal device, which costs battery and heat for a game
+# that draws a few hundred rectangles.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP="$ROOT/target/Tetris.app"
+VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)"
+
+cargo build --release --manifest-path "$ROOT/Cargo.toml" -p tetris
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$ROOT/target/release/tetris" "$APP/Contents/MacOS/tetris"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Tetris</string>
+    <key>CFBundleDisplayName</key>
+    <string>Tetris</string>
+    <key>CFBundleIdentifier</key>
+    <string>ar.com.tetris</string>
+    <key>CFBundleExecutable</key>
+    <string>tetris</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>${VERSION}</string>
+    <key>CFBundleVersion</key>
+    <string>${VERSION}</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.puzzle-games</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <!-- Keeps the game on the integrated GPU on dual-GPU Macs. -->
+    <key>NSSupportsAutomaticGraphicsSwitching</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+
+echo "Listo: $APP"

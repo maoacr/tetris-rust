@@ -1,0 +1,34 @@
+# The game is split so the rules can be compiled and tested on their own: the
+# core crate never mentions a window, a GPU, or a pixel.
+[workspace]
+members = ["crates/tetris-core", "crates/tetris"]
+resolver = "3"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# Coffee Lake i9-9880H has ample cache and sixteen threads, so one codegen unit
+# plus fat LTO gives the tightest board-update loops. `panic` stays at the
+# default `unwind` because GPUI's text layout relies on `catch_unwind`.
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+[profile.dev]
+opt-level = 1
+
+# Dependencies stay optimized even in dev builds: GPUI's renderer is far too
+# heavy to run unoptimized on an Intel UHD 630 driving a 3072x1920 display.
+[profile.dev.package."*"]
+opt-level = 3

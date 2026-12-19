@@ -1,0 +1,14 @@
+# Build output. Everything here is reproducible from source, and the release
+# bundle alone runs to hundreds of megabytes.
+/target/
+
+# The application bundle is assembled by scripts/bundle.sh.
+Tetris.app/
+
+# macOS Finder metadata.
+.DS_Store
+
+# Editor and tooling state that belongs to a person, not to the project.
+.idea/
+.vscode/
+*.swp
