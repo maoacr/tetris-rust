@@ -1,8 +1,11 @@
-//! Tetris for macOS.
+//! Tetris.
 //!
 //! The rules live in `tetris-core`; this crate opens the window and draws them.
 
 #![forbid(unsafe_code)]
+// Without this a release build on Windows opens a console window behind the
+// game. Debug builds keep theirs, because that is where the log goes.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod ui;
 

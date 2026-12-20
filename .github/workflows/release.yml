@@ -16,29 +16,19 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  bundle:
-    name: Build and publish Tetris.app
-    # Intel, deliberately: the build is tuned for x86_64 Macs and the artifact
-    # is meant to run on one.
-    runs-on: macos-15-intel
+  # A tag that disagrees with the manifest would ship a build labelled with a
+  # version it does not carry, so settle that once, before anything is built.
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - name: Install the toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Make sure the Metal toolchain is present
-        run: xcodebuild -downloadComponent MetalToolchain || true
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: release
-
-      # A tag that disagrees with the manifest would ship a build labelled with
-      # a version it does not carry, so stop before that reaches anyone.
-      - name: Check the tag matches the manifest
+      - id: version
         run: |
           set -euo pipefail
           tag="${{ inputs.tag || github.ref_name }}"
@@ -47,7 +37,27 @@ jobs:
             echo "::error::tag $tag does not match version $manifest in Cargo.toml"
             exit 1
           fi
-          echo "version=$manifest" >> "$GITHUB_ENV"
+          echo "version=$manifest" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS bundle
+    needs: check
+    # Intel, deliberately: the build is tuned for x86_64 Macs, and the Apple
+    # Silicon half is cross-compiled alongside it.
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Make sure the Metal toolchain is present
+        run: xcodebuild -downloadComponent MetalToolchain || true
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-macos
 
       # Universal: the game is tuned for Intel, but an Apple Silicon Mac should
       # not have to run it through Rosetta to play it.
@@ -59,10 +69,65 @@ jobs:
           set -euo pipefail
           # `ditto` is what macOS itself uses: it preserves the bundle's
           # structure and resource forks, which a plain `zip` does not.
-          ditto -c -k --keepParent target/Tetris.app "Tetris-${{ env.version }}-macos-universal.zip"
-          shasum -a 256 "Tetris-${{ env.version }}-macos-universal.zip" | tee checksums.txt
+          ditto -c -k --keepParent target/Tetris.app \
+            "Tetris-${{ needs.check.outputs.version }}-macos-universal.zip"
 
-      - name: Publish the release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Tetris-*-macos-universal.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows build
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-windows
+
+      - name: Build
+        run: cargo build --release -p tetris
+
+      - name: Package it
+        shell: pwsh
+        run: |
+          $version = "${{ needs.check.outputs.version }}"
+          $staging = New-Item -ItemType Directory -Path "staging/Tetris"
+          Copy-Item target/release/tetris.exe "$staging/Tetris.exe"
+          Copy-Item README.md "$staging/README.md"
+          Compress-Archive -Path "$staging" -DestinationPath "Tetris-$version-windows-x86_64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Tetris-*-windows-x86_64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [check, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd artifacts
+          sha256sum ./*.zip | tee ../checksums.txt
+
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -72,28 +137,36 @@ jobs:
           cat > "$notes_file" <<'NOTES'
           ## Install
 
-          Download the zip, unzip it, and drag `Tetris.app` to your
-          Applications folder.
+          ### macOS
+
+          Unzip and drag `Tetris.app` into your Applications folder. The bundle
+          is universal: it runs natively on both Intel and Apple Silicon.
 
           The build is **not signed or notarised**, so the first launch needs
           one extra step. macOS will otherwise say the app is damaged, which it
-          is not — it simply has no developer certificate attached.
-
-          Either right-click the app and choose **Open**, then **Open** again
-          in the dialog, or clear the download flag from a terminal:
+          is not — it simply has no developer certificate attached. Either
+          right-click the app and choose **Open**, then **Open** again in the
+          dialog, or clear the download flag from a terminal:
 
           ```sh
           xattr -dr com.apple.quarantine /Applications/Tetris.app
           ```
 
+          ### Windows
+
+          Unzip anywhere and run `Tetris.exe`. The executable is **not signed**,
+          so SmartScreen will warn about an unknown publisher; choose **More
+          info** and then **Run anyway**.
+
+          The window's frosted backdrop is a macOS effect, so the look is
+          flatter here. Everything else is the same game.
+
           ## Requirements
 
-          macOS 11 or newer. The bundle is universal, so it runs natively on
-          both **Intel** and **Apple Silicon** Macs. It is developed and tuned
-          on an Intel MacBook Pro.
+          macOS 11 or newer, or Windows 10 or newer on x86_64.
           NOTES
           gh release create "$tag" \
-            "Tetris-${{ env.version }}-macos-universal.zip" \
+            artifacts/*.zip \
             checksums.txt \
             --title "Tetris $tag" \
             --notes-file "$notes_file" \

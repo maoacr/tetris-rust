@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/maoacr/tetris-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/maoacr/tetris-rust/actions/workflows/ci.yml)
 
-A complete Tetris for macOS, written in Rust and rendered with
+A complete Tetris for macOS and Windows, written in Rust and rendered with
 [GPUI](https://gpui.rs), the GPU-accelerated UI framework behind Zed.
 
 **It runs on a MacBook Pro with an Intel processor.** That is the machine it was
@@ -17,9 +17,11 @@ usual scoring table including back-to-back Tetrises and combos.
 
 ## Install
 
-Download the latest zip from
-[Releases](https://github.com/maoacr/tetris-rust/releases), unzip it, and drag
-`Tetris.app` into your Applications folder.
+Download the latest zip for your platform from
+[Releases](https://github.com/maoacr/tetris-rust/releases).
+
+On macOS, unzip it and drag `Tetris.app` into your Applications folder. On
+Windows, unzip it anywhere and run `Tetris.exe`.
 
 The build is **not signed or notarised**, so the first launch needs one extra
 step. macOS will otherwise say the app is damaged, which it is not — it simply
@@ -34,7 +36,8 @@ xattr -dr com.apple.quarantine /Applications/Tetris.app
 
 To run the released build:
 
-- macOS 11 or newer, on an **Intel** or an Apple Silicon Mac
+- macOS 11 or newer, on an **Intel** or an Apple Silicon Mac, or
+- Windows 10 or newer on x86_64
 
 To build it yourself, additionally:
 - A recent stable Rust toolchain (`rustup update stable`)
@@ -293,21 +296,22 @@ stays.
 
 ## Windows
 
-The application compiles and the rules pass on Windows, and CI proves it on
-every push. There is no Windows release artifact yet, and two things are worth
-knowing before there is one:
+The game builds and runs on Windows, and every release carries a Windows zip
+alongside the macOS one. CI builds it on a Windows runner on every push, so the
+claim is checked rather than asserted.
 
-- The window's frosted-glass backdrop is a macOS effect. On Windows the tint
-  still applies but there is no blur behind it, so the look is flatter.
-- An unsigned executable makes SmartScreen warn about an unknown publisher.
-  Users can proceed, but it is a poor first impression.
+Two differences are worth knowing:
 
-Neither is a blocker, and neither is solved by writing more Rust.
+- The window's frosted backdrop is a macOS effect. On Windows the tint still
+  applies but there is no blur behind it, so the look is flatter.
+- The executable is unsigned, so SmartScreen warns about an unknown publisher.
+  Users can proceed through **More info → Run anyway**, but it is a poor first
+  impression, and the fix is a certificate rather than any amount of Rust.
 
 ## Releases
 
-Pushing a `v*` tag builds a universal bundle on an Intel macOS runner and
-publishes it as a GitHub Release with its SHA-256 checksum:
+Pushing a `v*` tag builds a universal macOS bundle and a Windows executable in
+parallel, then publishes both as a GitHub Release with their SHA-256 checksums:
 
 ```sh
 # The tag has to match the version in Cargo.toml; the workflow refuses to
@@ -323,10 +327,12 @@ Locally, `./scripts/bundle.sh` builds for this machine only, which is quick.
 `./scripts/bundle.sh --universal` builds both architectures and `lipo`s them
 together, the way the release does.
 
-The released bundle is **not signed or notarised**. That is fine for a build you
-compiled yourself, and it is the main thing standing between this and something
-other people can install without being told the app is damaged. Signing needs an
-Apple Developer Program membership.
+Neither artifact is **signed**. That is fine for a build you compiled yourself,
+and it is the main thing standing between this and something other people can
+install without a warning: macOS calls an unsigned app damaged, and Windows
+calls it an unknown publisher. Both are solved with certificates — an Apple
+Developer Program membership and a Windows code-signing certificate — not with
+code.
 
 ## Known limitations
 
