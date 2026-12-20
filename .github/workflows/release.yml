@@ -100,10 +100,14 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ needs.check.outputs.version }}"
-          $staging = New-Item -ItemType Directory -Path "staging/Tetris"
-          Copy-Item target/release/tetris.exe "$staging/Tetris.exe"
-          Copy-Item README.md "$staging/README.md"
-          Compress-Archive -Path "$staging" -DestinationPath "Tetris-$version-windows-x86_64.zip"
+          # Explicit paths throughout: interpolating the object New-Item
+          # returns is one of those things that works until it does not.
+          New-Item -ItemType Directory -Force -Path staging/Tetris | Out-Null
+          Copy-Item target/release/tetris.exe staging/Tetris/Tetris.exe
+          Copy-Item README.md staging/Tetris/README.md
+          Compress-Archive -Path staging/Tetris `
+            -DestinationPath "Tetris-$version-windows-x86_64.zip"
+          Get-ChildItem "Tetris-$version-windows-x86_64.zip"
 
       - uses: actions/upload-artifact@v4
         with:
