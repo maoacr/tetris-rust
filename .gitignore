@@ -13,4 +13,11 @@ Tetris.app/
 .vscode/
 *.swp
 
-.png
+# Screenshots and other captures. A bare `.png` would only have matched a file
+# named exactly that, which is almost never what anyone means.
+#
+# Nothing in the repository is a PNG: the icon is an SVG and the bundle's
+# version of it is an .icns, and the README's images are hosted by GitHub
+# rather than committed. If a PNG ever does belong here, `git add` will refuse
+# it silently until this rule is given an exception.
+*.png
