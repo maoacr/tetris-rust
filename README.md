@@ -33,8 +33,14 @@ Windows, unzip it anywhere and run `Tetris.exe`.
 
 The build is **not signed or notarised**, so the first launch needs one extra
 step. macOS will otherwise say the app is damaged, which it is not — it simply
-has no developer certificate attached. Either right-click the app and choose
-**Open**, then **Open** again in the dialog, or clear the download flag:
+has no developer certificate attached.
+
+On macOS 15 (Sequoia) and newer, try to open it once and let it be blocked, then
+go to **System Settings → Privacy & Security**, scroll to the message about
+Tetris, and click **Open Anyway**. The old Control-click → Open shortcut was
+removed in Sequoia and no longer works.
+
+Either way, from a terminal this does the same thing in one line:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Tetris.app
