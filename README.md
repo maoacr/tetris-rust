@@ -2,6 +2,14 @@
 
 [![CI](https://github.com/maoacr/tetris-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/maoacr/tetris-rust/actions/workflows/ci.yml)
 
+<img width="1837" height="1167" alt="tetris-preview" src="https://github.com/user-attachments/assets/6ce34b10-5880-46d2-9104-51394ee15161" />
+<img width="1735" height="1075" alt="tetris-config-color-ambar" src="https://github.com/user-attachments/assets/027e8947-3a37-417b-96d6-410028f6f543" />
+<img width="1760" height="1072" alt="tetris-config-color-magenta" src="https://github.com/user-attachments/assets/566faabc-ffee-4648-a019-e4d881a62f03" />
+<img width="1733" height="1042" alt="tetris-config-color-verde-ultramarino" src="https://github.com/user-attachments/assets/047b45cf-df02-4b54-b28c-e6fdd5c3e57c" />
+<img width="1791" height="1084" alt="tetris-config" src="https://github.com/user-attachments/assets/5b035f3c-9d2a-4722-96b3-8f84a7bacb0e" />
+
+
+
 A complete Tetris for macOS and Windows, written in Rust and rendered with
 [GPUI](https://gpui.rs), the GPU-accelerated UI framework behind Zed.
 
