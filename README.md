@@ -284,11 +284,25 @@ the responsive layout's sizing.
 - **Application**, on an Intel macOS runner. Lints, tests and builds the whole
   workspace in both profiles, and checks that the Apple Silicon half of the
   universal build still compiles.
-- **Application (Windows)**, on a Windows runner. The rules are expected to
-  pass; whether the GPUI half builds is what this job is actually asking.
+- **Application (Windows)**, on a Windows runner. It lints and tests the rules
+  and builds the whole application, which is how the Windows claim below is
+  known to hold rather than assumed.
 
 Warnings are errors in CI. A warning nobody is forced to read is a warning that
 stays.
+
+## Windows
+
+The application compiles and the rules pass on Windows, and CI proves it on
+every push. There is no Windows release artifact yet, and two things are worth
+knowing before there is one:
+
+- The window's frosted-glass backdrop is a macOS effect. On Windows the tint
+  still applies but there is no blur behind it, so the look is flatter.
+- An unsigned executable makes SmartScreen warn about an unknown publisher.
+  Users can proceed, but it is a poor first impression.
+
+Neither is a blocker, and neither is solved by writing more Rust.
 
 ## Releases
 
