@@ -169,7 +169,10 @@ jobs:
 
           macOS 11 or newer, or Windows 10 or newer on x86_64.
           NOTES
+          # This job never checks the repository out, so `gh` has no git
+          # remote to infer the repository from and has to be told.
           gh release create "$tag" \
+            --repo "${{ github.repository }}" \
             artifacts/*.zip \
             checksums.txt \
             --title "Tetris $tag" \
